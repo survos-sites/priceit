@@ -190,19 +190,20 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    /** stonecam://pair?server=https://…&token=sc1.…&user=… from /stones/pair */
+    /** stonecam://pair?server=https://…&api=/api/…&token=…&user=… from /capture/pair (ScanStation) or /stones/pair (priceit) */
     private fun handlePairing(intent: Intent?) {
         val data = intent?.data ?: return
         if (data.scheme != "stonecam" || data.host != "pair") return
         val server = data.getQueryParameter("server")
         val token = data.getQueryParameter("token")
+        val api = data.getQueryParameter("api")?.takeIf { it.matches(Regex("^/[A-Za-z0-9/_-]{1,64}$")) } ?: "/api/stones"
         if (server.isNullOrBlank() || token.isNullOrBlank() || !server.startsWith("https://")) {
             Toast.makeText(this, "Pairing link is incomplete.", Toast.LENGTH_LONG).show(); return
         }
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { UploadWorker.whoAmI(server, token) } }
+            val result = withContext(Dispatchers.IO) { runCatching { UploadWorker.whoAmI(server, api, token) } }
             result.onSuccess { user ->
-                prefs.server = server; prefs.token = token; prefs.user = user
+                prefs.server = server; prefs.api = api; prefs.token = token; prefs.user = user
                 pairedUser.value = user
                 Toast.makeText(this@MainActivity, "Paired as $user", Toast.LENGTH_LONG).show()
                 UploadWorker.enqueue(this@MainActivity)

@@ -22,7 +22,7 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
- * Uploads every queued photo to {server}/api/stones/upload. Runs in the background
+ * Uploads every queued photo to {server}{api}/upload. Runs in the background
  * whenever there is a network, retries with backoff, and only marks a photo done when
  * the server's receipt matches its captureId and SHA-256.
  */
@@ -49,7 +49,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 .addFormDataPart("file", "$captureId.jpg", bytes.toRequestBody("image/jpeg".toMediaType()))
                 .addFormDataPart("metadata", metadata.toString())
                 .build()
-            val request = Request.Builder().url(server.trimEnd('/') + "/api/stones/upload")
+            val request = Request.Builder().url(server.trimEnd('/') + prefs.api + "/upload")
                 .header("Authorization", "Bearer $token").header("Accept", "application/json").post(body).build()
 
             try {
@@ -104,8 +104,8 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
 
         /** Confirms a freshly paired token works; returns the user it belongs to. */
-        fun whoAmI(server: String, token: String): String {
-            val request = Request.Builder().url(server.trimEnd('/') + "/api/stones/me")
+        fun whoAmI(server: String, api: String, token: String): String {
+            val request = Request.Builder().url(server.trimEnd('/') + api + "/me")
                 .header("Authorization", "Bearer $token").header("Accept", "application/json").build()
             client.newCall(request).execute().use { r ->
                 if (!r.isSuccessful) throw IllegalStateException("Server said ${r.code}")

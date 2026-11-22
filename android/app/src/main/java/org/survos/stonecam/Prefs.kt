@@ -9,6 +9,8 @@ class Prefs(context: Context) {
 
     var server: String? get() = p.getString("server", null); set(v) = p.edit().putString("server", v).apply()
     var token: String? get() = p.getString("token", null); set(v) = p.edit().putString("token", v).apply()
+    /** API base from the pairing link: /api/mobile-captures on ScanStation, /api/stones on the old priceit relay. */
+    var api: String get() = p.getString("api", null) ?: "/api/stones"; set(v) = p.edit().putString("api", v).apply()
     var user: String? get() = p.getString("user", null); set(v) = p.edit().putString("user", v).apply()
     val paired get() = !server.isNullOrBlank() && !token.isNullOrBlank()
 
@@ -36,5 +38,5 @@ class Prefs(context: Context) {
         return p.getString("batchId", null)!!
     }
 
-    fun unpair() = p.edit().remove("server").remove("token").remove("user").apply()
+    fun unpair() = p.edit().remove("server").remove("token").remove("user").remove("api").apply()
 }
