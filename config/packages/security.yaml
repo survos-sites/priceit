@@ -16,6 +16,14 @@ security:
             # Ensure dev tools and static assets are always allowed
             pattern: ^/(_profiler|_wdt|assets|build)/
             security: false
+        # Native Android "Stone Camera" app: stateless signed bearer token, issued at
+        # /stones/pair (see StoneAppController). No session, no CSRF.
+        stone_api:
+            pattern: ^/api/stones
+            stateless: true
+            provider: app_user_provider
+            access_token:
+                token_handler: App\Security\StoneAppTokenHandler
         main:
             lazy: true
             provider: app_user_provider
@@ -39,6 +47,7 @@ security:
 
     # Note: Only the *first* matching rule is applied
     access_control:
+        - { path: ^/api/stones, roles: ROLE_USER }
         # Public: signing in, registering, confirming, and the landing page.
         - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/register, roles: PUBLIC_ACCESS }
