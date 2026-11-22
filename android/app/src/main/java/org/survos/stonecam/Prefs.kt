@@ -12,10 +12,7 @@ class Prefs(context: Context) {
     var user: String? get() = p.getString("user", null); set(v) = p.edit().putString("user", v).apply()
     val paired get() = !server.isNullOrBlank() && !token.isNullOrBlank()
 
-    var newStoneEachShot: Boolean get() = p.getBoolean("newStoneEachShot", true); set(v) = p.edit().putBoolean("newStoneEachShot", v).apply()
-    var stoneId: String? get() = p.getString("stoneId", null); set(v) = p.edit().putString("stoneId", v).apply()
     var stoneNumber: Int get() = p.getInt("stoneNumber", 0); set(v) = p.edit().putInt("stoneNumber", v).apply()
-    var photosOfStone: Int get() = p.getInt("photosOfStone", 0); set(v) = p.edit().putInt("photosOfStone", v).apply()
 
     /** One batch per calendar day on this phone: a day in the cemetery is one session. */
     fun batchId(today: String): String {

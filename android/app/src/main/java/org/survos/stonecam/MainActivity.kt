@@ -32,8 +32,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -173,9 +173,8 @@ class MainActivity : ComponentActivity() {
         val gpsState by gps.state.collectAsStateWithLifecycle()
         val counts by CaptureQueue.counts.collectAsStateWithLifecycle()
         val user by pairedUser
-        var newEachShot by remember { mutableStateOf(prefs.newStoneEachShot) }
+        var showSettings by remember { mutableStateOf(false) }
         var stoneNumber by remember { mutableIntStateOf(prefs.stoneNumber) }
-        var photosOfStone by remember { mutableIntStateOf(prefs.photosOfStone) }
         var busy by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("Ready.") }
         var tick by remember { mutableLongStateOf(0L) }
@@ -208,9 +207,10 @@ class MainActivity : ComponentActivity() {
             }
             busy = true
             // Freeze grouping at the shutter, before the asynchronous save.
-            val newStone = newEachShot || prefs.stoneId == null
-            val stoneId = if (newStone) UUID.randomUUID().toString() else prefs.stoneId!!
-            val number = if (newStone) prefs.stoneNumber + 1 else prefs.stoneNumber
+            // One provisional stone per photo. Which photos show the same stone is decided
+            // later on the server (Jev), not by the photographer in the field.
+            val stoneId = UUID.randomUUID().toString()
+            val number = prefs.stoneNumber + 1
             val captureId = UUID.randomUUID().toString()
             val capturedAt = Instant.now().toString()
             val size = imageCapture.resolutionInfo?.resolution
@@ -242,9 +242,8 @@ class MainActivity : ComponentActivity() {
                         .put("gps", gpsJson)
                         .put("pose", poseJson.put("app", "stonecam-android/" + BuildConfigLite.VERSION))
                     CaptureQueue.add(this@MainActivity, captureId, uri.toString(), metadata)
-                    prefs.stoneId = stoneId; prefs.stoneNumber = number
-                    prefs.photosOfStone = if (newStone) 1 else prefs.photosOfStone + 1
-                    stoneNumber = number; photosOfStone = prefs.photosOfStone
+                    prefs.stoneNumber = number
+                    stoneNumber = number
                     status = "Saved · stone #$number · ±${"%.1f".format(gpsJson.getDouble("accuracy"))} m"
                     busy = false
                     UploadWorker.enqueue(this@MainActivity)
@@ -287,15 +286,18 @@ class MainActivity : ComponentActivity() {
                 Text(queue, color = Ink, fontSize = 14.sp)
                 if (counts.waiting > 0 && counts.lastError != null) Text(counts.lastError!!, color = Fair, fontSize = 12.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (user != null) "Signed in: $user" else "Not paired. Photos are kept; open /stones/pair on this phone.",
+                    Text(if (user != null) "$user @ ${prefs.server?.removePrefix("https://")}" else "Not paired. Photos are kept until you pair.",
                         color = if (user != null) Muted else Fair, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showSettings = true }) { Text("Server", color = Leaf, fontSize = 12.sp) }
                     if (counts.failed > 0) TextButton(onClick = { CaptureQueue.resetRejected(this@MainActivity); UploadWorker.enqueue(this@MainActivity) }) {
                         Text("Retry rejected", color = Leaf, fontSize = 12.sp)
                     }
                 }
             }
 
-            // Bottom: grouping + shutter
+            if (showSettings) ServerDialog(onDismiss = { showSettings = false })
+
+            // Bottom: shutter
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Panel).navigationBarsPadding().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -303,20 +305,8 @@ class MainActivity : ComponentActivity() {
                 Text(status, color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
-                                checked = newEachShot,
-                                onCheckedChange = { newEachShot = it; prefs.newStoneEachShot = it },
-                                colors = SwitchDefaults.colors(checkedTrackColor = Leaf, checkedThumbColor = Bg),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (newEachShot) "New stone\neach shot" else "Same stone", color = Ink, fontSize = 13.sp)
-                        }
-                        Text(
-                            if (stoneNumber == 0) "No stones yet" else "Stone #$stoneNumber · $photosOfStone photo${if (photosOfStone == 1) "" else "s"}",
-                            color = Muted, fontSize = 12.sp,
-                        )
+                    Box(Modifier.weight(1f)) {
+                        Text(if (stoneNumber == 0) "No photos yet" else "Photo #$stoneNumber", color = Muted, fontSize = 13.sp)
                     }
                     val ready = gpsState.isFresh() && !busy
                     Box(
@@ -326,14 +316,43 @@ class MainActivity : ComponentActivity() {
                             .clickable { capture() },
                         contentAlignment = Alignment.Center,
                     ) { Text(if (busy) "…" else "SHOOT", color = Bg, fontWeight = FontWeight.Bold) }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        if (!newEachShot) TextButton(onClick = { prefs.stoneId = null; status = "Next shot starts a new stone." }) {
-                            Text("Next stone →", color = Leaf)
-                        }
-                    }
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
+    }
+
+    /**
+     * The upload server is configurable: type its base URL, then "Pair" opens
+     * {server}/stones/pair in the browser, whose link hands the token back to the app.
+     */
+    @Composable
+    private fun ServerDialog(onDismiss: () -> Unit) {
+        var url by remember { mutableStateOf(prefs.server ?: "https://") }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Upload server") },
+            text = {
+                Column {
+                    OutlinedTextField(value = url, onValueChange = { url = it.trim() }, singleLine = true, label = { Text("Base URL") })
+                    Spacer(Modifier.height(8.dp))
+                    Text(if (prefs.paired) "Paired as ${prefs.user} on ${prefs.server}" else "Not paired.", fontSize = 12.sp)
+                    Text("Changing the server unpairs; queued photos stay and upload after you pair again.", fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val base = url.trimEnd('/')
+                    if (!base.startsWith("https://") || base.length <= 8) {
+                        Toast.makeText(this@MainActivity, "Enter an https:// URL.", Toast.LENGTH_LONG).show(); return@TextButton
+                    }
+                    if (base != prefs.server) { prefs.unpair(); prefs.server = base; pairedUser.value = null }
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("$base/stones/pair")))
+                    onDismiss()
+                }) { Text("Pair in browser") }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        )
     }
 
     @Composable
