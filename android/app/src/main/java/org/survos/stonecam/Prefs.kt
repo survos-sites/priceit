@@ -14,6 +14,12 @@ class Prefs(context: Context) {
 
     var stoneNumber: Int get() = p.getInt("stoneNumber", 0); set(v) = p.edit().putInt("stoneNumber", v).apply()
 
+    /** Cemetery chosen in the picker; stamped on every photo until changed. */
+    var cemeteryName: String get() = p.getString("cemeteryName", "") ?: ""; set(v) = p.edit().putString("cemeteryName", v).apply()
+    var cemeteryId: String get() = p.getString("cemeteryId", "") ?: ""; set(v) = p.edit().putString("cemeteryId", v).apply()
+    /** Names typed under "Other…", kept so they show up in the list next time. */
+    var customCemeteries: Set<String> get() = p.getStringSet("customCemeteries", emptySet()) ?: emptySet(); set(v) = p.edit().putStringSet("customCemeteries", v).apply()
+
     /** One batch per calendar day on this phone: a day in the cemetery is one session. */
     fun batchId(today: String): String {
         if (p.getString("batchDay", null) != today) {

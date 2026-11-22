@@ -174,6 +174,8 @@ class MainActivity : ComponentActivity() {
         val counts by CaptureQueue.counts.collectAsStateWithLifecycle()
         val user by pairedUser
         var showSettings by remember { mutableStateOf(false) }
+        var showCemeteries by remember { mutableStateOf(false) }
+        var cemetery by remember { mutableStateOf(Cemetery(prefs.cemeteryName, prefs.cemeteryId)) }
         var stoneNumber by remember { mutableIntStateOf(prefs.stoneNumber) }
         var busy by remember { mutableStateOf(false) }
         var status by remember { mutableStateOf("Ready.") }
@@ -213,6 +215,7 @@ class MainActivity : ComponentActivity() {
             val number = prefs.stoneNumber + 1
             val captureId = UUID.randomUUID().toString()
             val capturedAt = Instant.now().toString()
+            val shotCemetery = cemetery // frozen at the shutter
             val size = imageCapture.resolutionInfo?.resolution
             val poseJson = pose.snapshotJson(size?.width ?: 0, size?.height ?: 0)
 
@@ -236,8 +239,8 @@ class MainActivity : ComponentActivity() {
                         .put("batchId", prefs.batchId(LocalDate.now().toString()))
                         .put("stoneId", stoneId)
                         .put("stoneNumber", number)
-                        .put("cemeteryId", "")
-                        .put("cemeteryName", "")
+                        .put("cemeteryId", shotCemetery.id)
+                        .put("cemeteryName", shotCemetery.name)
                         .put("capturedAt", capturedAt)
                         .put("gps", gpsJson)
                         .put("pose", poseJson.put("app", "stonecam-android/" + BuildConfigLite.VERSION))
@@ -279,6 +282,15 @@ class MainActivity : ComponentActivity() {
                 tick.let { } // recompose with the ticker
                 GpsPill(gpsState)
                 Spacer(Modifier.height(6.dp))
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(if (cemetery.name.isBlank()) Fair.copy(alpha = 0.25f) else Color(0xFF243328))
+                        .clickable { showCemeteries = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(if (cemetery.name.isBlank()) "Choose cemetery ▾" else "${cemetery.name} ▾",
+                        color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(6.dp))
                 val queue = buildString {
                     append("${counts.uploaded} uploaded · ${counts.waiting} waiting")
                     if (counts.failed > 0) append(" · ${counts.failed} rejected")
@@ -296,6 +308,12 @@ class MainActivity : ComponentActivity() {
             }
 
             if (showSettings) ServerDialog(onDismiss = { showSettings = false })
+            if (showCemeteries) CemeteryDialog(current = cemetery, onDismiss = { showCemeteries = false }) { chosen ->
+                cemetery = chosen
+                prefs.cemeteryName = chosen.name; prefs.cemeteryId = chosen.id
+                status = if (chosen.name.isBlank()) "No cemetery set." else "Cemetery: ${chosen.name}"
+                showCemeteries = false
+            }
 
             // Bottom: shutter
             Column(
@@ -326,6 +344,46 @@ class MainActivity : ComponentActivity() {
      * The upload server is configurable: type its base URL, then "Pair" opens
      * {server}/stones/pair in the browser, whose link hands the token back to the app.
      */
+    /** Quick pick: known cemeteries, any typed earlier, or "Other…" to type a new one. */
+    @Composable
+    private fun CemeteryDialog(current: Cemetery, onDismiss: () -> Unit, onPick: (Cemetery) -> Unit) {
+        var typing by remember { mutableStateOf(false) }
+        var typed by remember { mutableStateOf("") }
+        val options = KnownCemeteries + prefs.customCemeteries.sorted()
+            .filter { n -> KnownCemeteries.none { it.name.equals(n, ignoreCase = true) } }.map { Cemetery(it) }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Cemetery") },
+            text = {
+                Column {
+                    options.forEach { c ->
+                        Text(
+                            (if (c.name == current.name) "● " else "○ ") + c.name,
+                            fontSize = 17.sp,
+                            modifier = Modifier.fillMaxWidth().clickable { onPick(c) }.padding(vertical = 10.dp),
+                        )
+                    }
+                    if (typing) {
+                        OutlinedTextField(value = typed, onValueChange = { typed = it }, singleLine = true, label = { Text("Cemetery name") })
+                    } else {
+                        Text("Other…", fontSize = 17.sp, color = Color(0xFF4C7A2F),
+                            modifier = Modifier.fillMaxWidth().clickable { typing = true }.padding(vertical = 10.dp))
+                    }
+                }
+            },
+            confirmButton = {
+                if (typing) TextButton(onClick = {
+                    val name = typed.trim()
+                    if (name.isNotEmpty()) {
+                        prefs.customCemeteries = prefs.customCemeteries + name
+                        onPick(Cemetery(name))
+                    }
+                }) { Text("Use") }
+            },
+            dismissButton = { TextButton(onClick = { onPick(Cemetery("")) }) { Text("Clear") } },
+        )
+    }
+
     @Composable
     private fun ServerDialog(onDismiss: () -> Unit) {
         var url by remember { mutableStateOf(prefs.server ?: "https://") }
