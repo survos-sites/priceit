@@ -17,6 +17,14 @@ class Prefs(context: Context) {
     /** Cemetery chosen in the picker; stamped on every photo until changed. */
     var cemeteryName: String get() = p.getString("cemeteryName", "") ?: ""; set(v) = p.edit().putString("cemeteryName", v).apply()
     var cemeteryId: String get() = p.getString("cemeteryId", "") ?: ""; set(v) = p.edit().putString("cemeteryId", v).apply()
+    /** External Bluetooth GNSS receiver: Bluetooth name or MAC. Blank = a paired device named "GNSS", if any. */
+    var gnssDevice: String get() = p.getString("gnssDevice", "") ?: ""; set(v) = p.edit().putString("gnssDevice", v).apply()
+    /** When the photographer last chose a cemetery by hand (ms); auto-pick defers to a recent choice. */
+    var cemeteryPickedAt: Long get() = p.getLong("cemeteryPickedAt", 0L); set(v) = p.edit().putLong("cemeteryPickedAt", v).apply()
+    /** Hands-free: shoot automatically when held still and sharp (monopod use). */
+    var autoCapture: Boolean get() = p.getBoolean("autoCapture", true); set(v) = p.edit().putBoolean("autoCapture", v).apply()
+    /** Beep volume 0–100 on the alarm stream (the volume keys are the shutter). */
+    var beepVolume: Int get() = p.getInt("beepVolume", 90); set(v) = p.edit().putInt("beepVolume", v).apply()
     /** Names typed under "Other…", kept so they show up in the list next time. */
     var customCemeteries: Set<String> get() = p.getStringSet("customCemeteries", emptySet()) ?: emptySet(); set(v) = p.edit().putStringSet("customCemeteries", v).apply()
 

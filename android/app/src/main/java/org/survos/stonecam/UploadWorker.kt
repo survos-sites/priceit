@@ -90,12 +90,17 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             .connectTimeout(20, TimeUnit.SECONDS).writeTimeout(90, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS)
             .build()
 
-        fun enqueue(context: Context) {
+        /**
+         * [now] = true replaces any queued attempt, cancelling a long retry backoff (e.g. after
+         * the server was unreachable for an hour). Use it when the app opens; captures append so
+         * a rapid series of shots doesn't keep restarting the upload in progress.
+         */
+        fun enqueue(context: Context, now: Boolean = false) {
             val request = OneTimeWorkRequestBuilder<UploadWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork("stone-upload", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork("stone-upload", if (now) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
 
         /** Confirms a freshly paired token works; returns the user it belongs to. */
