@@ -4,9 +4,16 @@ declare(strict_types=1);
 namespace App\Service;
 
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final class CollectionSites
 {
+    public function __construct(
+        #[Autowire('%inventoryit.base_domain%')]
+        private readonly string $baseDomain,
+    ) {
+    }
+
     public const PROFILES = [
         'book' => ['name' => 'Books', 'description' => 'Scan. Beep. Next book.', 'detail' => 'Read ISBN barcodes, identify editions, and attach cover or condition photos to each physical copy.', 'note' => 'Inventory and photos are saved in this browser. Export to keep a portable copy. Book lookup needs a connection.'],
         'stone' => ['name' => 'Gravestones', 'description' => 'Walk the rows. Photograph each stone. Keep every detail together.', 'detail' => 'Continuous capture with required GPS. Link additional views to the previous stone without closing the camera.', 'note' => 'Captures upload to SSAI when connected, retaining local copies until storage is confirmed. OCR and marker resolution are separate steps.'],
@@ -18,14 +25,18 @@ final class CollectionSites
     public function all(Request $request): array
     {
         $local = str_ends_with($request->getHost(), '.wip') || in_array($request->getHost(), ['localhost', '127.0.0.1'], true);
+        $development = $local || str_ends_with($request->getHost(), '--iit.survos.org');
         $sites = [];
         foreach (self::PROFILES as $profile => $info) {
             $path = '/sites/'.$profile;
+            $subdomain = $profile === 'stone' ? 'gravestone' : $profile;
+            $publicUrl = 'https://'.$subdomain.'.'.$this->baseDomain;
+            $phoneBase = $development ? 'https://'.$profile.'--iit.survos.org' : $publicUrl;
             $sites[$profile] = $info + [
                 'profile' => $profile,
-                'siteUrl' => $local ? 'https://'.$profile.'.iit.wip/' : 'https://'.$profile.'--iit.survos.org/',
+                'siteUrl' => $local ? 'https://'.$profile.'.iit.wip/' : $phoneBase.'/',
                 'appUrl' => $path.'/app?embedded=1',
-                'phoneUrl' => 'https://'.$profile.'--iit.survos.org/app',
+                'phoneUrl' => $phoneBase.'/app',
             ];
         }
         return $sites;

@@ -34,6 +34,18 @@ final class StoneControllerTest extends WebTestCase
         }
         $client->request('GET', '/app', server: ['HTTP_HOST' => 'stone--iit.survos.org']);
         self::assertResponseRedirects('http://stone--iit.survos.org/login');
+        $crawler = $client->request('GET', '/', server: ['HTTP_HOST' => 'inventoryit.org']);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('a[href="https://gravestone.inventoryit.org/"]');
+        self::assertSelectorExists('a[href="https://gravestone.inventoryit.org/app"]');
+        self::assertStringNotContainsString('--iit.survos.org', $client->getResponse()->getContent());
+        foreach (['gravestone' => 'stone', 'book' => 'book', 'medical' => 'medical', 'garage-sale' => 'garage-sale', 'resale' => 'resale'] as $subdomain => $profile) {
+            $client->request('GET', '/', server: ['HTTP_HOST' => $subdomain.'.inventoryit.org']);
+            self::assertResponseIsSuccessful();
+            self::assertSelectorExists('iframe[src="/sites/'.$profile.'/app?embedded=1"]');
+        }
+        $client->request('GET', '/app', server: ['HTTP_HOST' => 'gravestone.inventoryit.org']);
+        self::assertResponseRedirects('http://gravestone.inventoryit.org/login');
         $user = (new User())->setEmail('stone-test@example.test')->setPassword('test')->setIsVerified(true);
         $em->persist($user); $em->flush();
         $client->getCookieJar()->clear();
