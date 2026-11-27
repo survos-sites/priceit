@@ -22,6 +22,24 @@ final class CollectionSites
         'resale' => ['name' => 'Resale', 'description' => 'Capture the details that make an online listing useful.', 'detail' => 'Photograph an item, its markings and condition for an online resale suggestion.', 'note' => 'Review descriptions and prices before listing.'],
     ];
 
+    /** The hostname is authoritative; query/form parameters cannot switch its profile. */
+    public function profileFor(Request $request): ?string
+    {
+        $host = $request->getHost();
+        foreach (array_keys(self::PROFILES) as $profile) {
+            $public = $profile === 'stone' ? 'gravestone' : $profile;
+            if (in_array($host, [$public.'.'.$this->baseDomain, $profile.'.iit.wip', $profile.'--iit.survos.org'], true)) {
+                return $profile;
+            }
+        }
+        return null;
+    }
+
+    public function appPath(string $profile): string
+    {
+        return '/sites/'.$profile.'/app';
+    }
+
     public function all(Request $request): array
     {
         $local = str_ends_with($request->getHost(), '.wip') || in_array($request->getHost(), ['localhost', '127.0.0.1'], true);

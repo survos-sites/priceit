@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Menu;
 
 use Survos\FwBundle\Event\KnpMenuEvent;
+use App\Service\CollectionSites;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Survos\FwBundle\Menu\KnpMenuHelperInterface;
 use Survos\FwBundle\Menu\KnpMenuHelperTrait;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -24,10 +26,19 @@ final class TabMenu implements KnpMenuHelperInterface
 {
     use KnpMenuHelperTrait;
 
+    public function __construct(private CollectionSites $sites, private RequestStack $requests) {}
+
     #[AsEventListener(event: KnpMenuEvent::MOBILE_TAB_MENU_LINKED)]
     public function tabMenu(KnpMenuEvent $event): void
     {
         $menu = $event->getMenu();
+        $request = $this->requests->getCurrentRequest();
+        $profile = $request ? $this->sites->profileFor($request) : null;
+        if ($profile !== null) {
+            $this->add($menu, uri: $this->sites->appPath($profile), label: CollectionSites::PROFILES[$profile]['name'], icon: 'tabler:camera');
+            $this->add($menu, route: 'app_login', label: 'Account', icon: 'tabler:user');
+            return;
+        }
 
         $this->add($menu, route: 'app_profiles', label: 'Profiles', icon: 'tabler:camera');
         $collections = $this->add($menu, route: 'inventory_index', label: 'Collections', icon: 'tabler:archive', returnItem: true);

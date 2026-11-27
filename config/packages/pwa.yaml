@@ -53,8 +53,8 @@ pwa:
             # page cache until the service worker revalidated it in the background.
             resource_caches:
                 - match_callback: 'route:item_capture'
-                  strategy: 'StaleWhileRevalidate'
-                  cache_name: 'capture-page'
+                  strategy: 'NetworkFirst'
+                  cache_name: 'collection-capture-v2'
             # Last-resort fallback for a first-ever visit with zero warm cache.
             offline_fallback:
                 page:

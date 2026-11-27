@@ -53,7 +53,8 @@ class SecurityController extends AbstractController
         }
 
         $target = $request->getSession()->get('_security.main.target_path');
-        $security->login($user, 'form_login', 'main');
+        $response = $security->login($user, 'form_login', 'main');
+        if ($request->attributes->get('_collection_profile') && $response !== null) return $response;
         $request->getSession()->remove('_security.main.target_path');
         if (is_string($target) && (str_starts_with($target, $request->getSchemeAndHttpHost().'/') || (str_starts_with($target, '/') && !str_starts_with($target, '//')))) {
             return $this->redirect($target, 303);

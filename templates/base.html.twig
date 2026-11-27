@@ -19,7 +19,7 @@
                     <div class="navbar">
                         <div class="navbar-bg"></div>
                         <div class="navbar-inner">
-                            <div class="title">{% block navbar_title %}PriceIt{% endblock %}</div>
+                            <div class="title">{% block navbar_title %}{{ app.request.attributes.get('_collection_name', 'InventoryIt') }}{% endblock %}</div>
                         </div>
                     </div>
 

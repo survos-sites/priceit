@@ -69,6 +69,26 @@ CSRF/authentication, manual fallback and preservation of reviewed values. Run
 `node --test tests/js/capture_queue.test.mjs` for multipart/legacy-outbox compatibility.
 These checks use local fixtures and mocked model responses, not paid AI calls.
 
+## Collection hostnames and sign-in
+
+`inventoryit.base_domain` defaults to `inventoryit.org`. A recognized subdomain
+selects the collection for navigation, capture forms, submissions and the return
+from sign-in. `gravestone.inventoryit.org` selects the internal `stone` profile;
+old pricing URLs on that host redirect to stone capture. Local `stone.iit.wip`
+and `stone--iit.survos.org` select the same profile. Pricing forms cannot submit
+from a gravestone host. Profile-specific sites do not ask users to pick a profile.
+
+Profile names and SSAI tenants are separate: stone uploads use the dedicated
+`IIT_CAPTURE_URL` / `IIT_CAPTURE_KEY` relay, whose SSAI-side `IIT_CAPTURE_TENANT`
+selects the tenant (production: `stones`). Neither the hostname text nor a
+browser-supplied tenant ID is used as permission to select arbitrary SSAI storage.
+Other profiles must get an explicitly configured destination before using this relay.
+
+Password sign-in uses `UserRepository::loadUserByIdentifier`, matching emails
+case-insensitively. Do not add `property: email` back to the security provider:
+that bypasses the repository loader. Email verification and password checks remain
+required. Auth-bundle's separate OAuth/OIDC email lookups also ignore case.
+
 ## Gravestone uploads to SSAI
 
 Open `/sites/stone/app`. Photos save to the existing browser outbox first, then

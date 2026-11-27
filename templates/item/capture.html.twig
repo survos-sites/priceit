@@ -138,6 +138,9 @@
                     </div>
                 </li>
 
+                {% if app.request.attributes.get('_collection_profile') %}
+                    <input type="hidden" value="{{ selectedProfile }}" {{ stimulus_target('capture', 'profile') }}>
+                {% else %}
                 {# Decides what the AI is asked for, what the label carries, and where the item goes. #}
                 <li class="item-content item-input no-margin-horizontal">
                     <div class="item-inner">
@@ -153,6 +156,7 @@
                         </div>
                     </div>
                 </li>
+                {% endif %}
             </ul>
         </div>
 
